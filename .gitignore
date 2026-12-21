@@ -1,0 +1,9 @@
+__pycache__/
+.pytest_cache/
+video-sin-audio.mp4
+clics.wav
+mezcla.wav
+assets/banda.wav
+graphify-out/
+codex.log
+BRIEF.md

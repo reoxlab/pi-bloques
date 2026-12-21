@@ -1,0 +1,90 @@
+{
+  "descripcion": "Colisiones elásticas event-driven; pequeño 1 kg en reposo, grande 100^n kg a -1 m/s, pared en x=0.",
+  "pi": 3.141592653589793,
+  "casos": [
+    {
+      "n": 0,
+      "masa_grande_kg": 1.0,
+      "masa_pequeno_kg": 1.0,
+      "conteo": 3,
+      "tiempo_fisico_s": 3.8000000000000003,
+      "v_pequeno_final_m_s": 0.0,
+      "v_grande_final_m_s": 1.0,
+      "segundos_simulacion": 1.0485993698239326e-05,
+      "energia_inicial_j": 0.5,
+      "energia_final_j": 0.5
+    },
+    {
+      "n": 1,
+      "masa_grande_kg": 100.0,
+      "masa_pequeno_kg": 1.0,
+      "conteo": 31,
+      "tiempo_fisico_s": 4.91164966734933,
+      "v_pequeno_final_m_s": 0.47786020820588687,
+      "v_grande_final_m_s": 0.998857595563118,
+      "segundos_simulacion": 7.266004104167223e-06,
+      "energia_inicial_j": 50.0,
+      "energia_final_j": 49.99999999999996
+    },
+    {
+      "n": 2,
+      "masa_grande_kg": 10000.0,
+      "masa_pequeno_kg": 1.0,
+      "conteo": 314,
+      "tiempo_fisico_s": 9.669987427049097,
+      "v_pequeno_final_m_s": 0.16973131619505383,
+      "v_grande_final_m_s": 0.9999985595629781,
+      "segundos_simulacion": 7.372000254690647e-06,
+      "energia_inicial_j": 5000.0,
+      "energia_final_j": 5000.000000000004
+    },
+    {
+      "n": 3,
+      "masa_grande_kg": 1000000.0,
+      "masa_pequeno_kg": 1.0,
+      "conteo": 3141,
+      "tiempo_fisico_s": 4.621220596558692,
+      "v_pequeno_final_m_s": 0.4062990663234393,
+      "v_grande_final_m_s": 0.9999999174605336,
+      "segundos_simulacion": 2.458301605656743e-05,
+      "energia_inicial_j": 500000.0,
+      "energia_final_j": 500000.0000000026
+    },
+    {
+      "n": 4,
+      "masa_grande_kg": 100000000.0,
+      "masa_pequeno_kg": 1.0,
+      "conteo": 31415,
+      "tiempo_fisico_s": 3.8950004321981337,
+      "v_pequeno_final_m_s": 0.07335938195382136,
+      "v_grande_final_m_s": 0.9999999999730833,
+      "segundos_simulacion": 0.00021820201072841883,
+      "energia_inicial_j": 50000000.0,
+      "energia_final_j": 49999999.99999913
+    },
+    {
+      "n": 5,
+      "masa_grande_kg": 10000000000.0,
+      "masa_pequeno_kg": 1.0,
+      "conteo": 314159,
+      "tiempo_fisico_s": 7.1219975271770455,
+      "v_pequeno_final_m_s": 0.7346305493613732,
+      "v_grande_final_m_s": 0.9999999999730119,
+      "segundos_simulacion": 0.002260006032884121,
+      "energia_inicial_j": 5000000000.0,
+      "energia_final_j": 4999999999.99996
+    },
+    {
+      "n": 6,
+      "masa_grande_kg": 1000000000000.0,
+      "masa_pequeno_kg": 1.0,
+      "conteo": 3141592,
+      "tiempo_fisico_s": 4.436011129822393,
+      "v_pequeno_final_m_s": 0.6535908033055253,
+      "v_grande_final_m_s": 0.9999999999996749,
+      "segundos_simulacion": 0.020757876976858824,
+      "energia_inicial_j": 500000000000.0,
+      "energia_final_j": 499999999999.8885
+    }
+  ]
+}

@@ -50,6 +50,21 @@ def test_muestreo_coherente():
     assert np.all(x_gra >= x_peq + modelo.ANCHO_PEQ - 1e-9)
 
 
+def test_puntos_de_fase_sobre_el_circulo():
+    """Cada choque marca un punto del círculo unidad de velocidades."""
+    for n in (0, 1, 2, 3):
+        datos = modelo.caso(n, registrar=True)
+        ev = datos["eventos"]
+        x, y = modelo.punto_fase(ev["v_peq"], ev["v_gra"],
+                                 datos["masa_grande_kg"])
+        assert np.allclose(x ** 2 + y ** 2, 1.0, atol=1e-9)
+        # Pared (x_peq = 0) cae a la derecha; entre bloques, a la izquierda
+        # (salvo el último impacto, que ya deja al pequeño alejándose).
+        pared = ev["x_peq"] == 0.0
+        assert np.all(x[pared] >= 0.0)
+        assert np.all(x[~pared][:-1] <= 0.0)
+
+
 def test_caso_grande_rapido():
     """El caso n=6 (3.141.592 choques) se cuenta en menos de 5 s."""
     modelo.caso(0)  # calienta la compilación de Numba

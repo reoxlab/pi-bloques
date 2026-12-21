@@ -30,8 +30,11 @@ pared rígida. El caso extremo (3.141.592 choques) se cuenta en ~0,02 s.
   los codifica con ffmpeg. En los casos lentos el reloj es lineal; en los
   casos con ráfaga de choques el reloj de reproducción es no lineal (avanza
   por fracción de eventos, declarado en pantalla) muestreando estados
-  reales del simulador. Mezcla la banda con clics sintetizados en los casos
-  lentos y normaliza a −14 LUFS.
+  reales del simulador. Dibuja el círculo de fase de velocidades donde
+  cada choque marca un punto (pared dorado a la derecha, entre bloques
+  rosa a la izquierda), con perturbación visual por golpe (onda, chispas,
+  aplastamiento, temblor). Mezcla la banda con un clic por golpe en los
+  casos lentos y tren de clics en las ráfagas, y normaliza a −14 LUFS.
 - `tests/test_modelo.py` — conteos exactos, conservación de energía,
   estado final y velocidad del caso grande.
 - `resultados.json` — conteos, tiempos físicos y velocidades finales.

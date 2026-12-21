@@ -1,12 +1,16 @@
-"""Renderiza pi-bloques v1.0.0: 1080×1920, 30 fps, 45,0 s exactos.
+"""Renderiza pi-bloques v1.1.0: 1080×1920, 30 fps, 45,0 s exactos.
 
 Dibuja con PIL fotograma a fotograma y los pasa por tubería a ffmpeg.
 Las posiciones y el contador salen del simulador event-driven (modelo.py):
 en los casos lentos el reloj de reproducción es lineal; en los casos con
 ráfaga de choques se usa un reloj no lineal que avanza por fracción de
 eventos (declarado en pantalla), muestreando estados reales del simulador.
-El audio mezcla assets/banda.wav (ACE-Step, −14 LUFS) con clics sintetizados
-en los casos lentos. Sin banda, deja el vídeo mudo y avisa.
+v1.1.0 (corrección de Francisco): círculo de fase de velocidades donde cada
+choque marca un punto (pared a la derecha, entre bloques a la izquierda),
+perturbación visual por golpe (onda, chispas, aplastamiento y temblor) y
+clic sonoro por golpe en los casos lentos y tren de clics sincronizado con
+la ráfaga en los rápidos. El audio mezcla assets/banda.wav (ACE-Step,
+−14 LUFS) con esos clics. Sin banda, deja el vídeo mudo y avisa.
 """
 
 import json
@@ -29,11 +33,12 @@ DORADO_CLARO = (240, 205, 130)
 BLANCO = (245, 240, 232)
 GRIS = (150, 148, 152)
 GRIS_OSCURO = (74, 72, 78)
+ROSA = (255, 120, 150)
 FUENTE = str(Path.home() / ".fonts" / "Montserrat-Variable.ttf")
 FUENTE_MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
-ESC = 430.0            # px por metro en la escena
+ESC = 335.0            # px por metro en la escena
 SUELO_Y = 1500
-PARED_X = 64           # borde derecho de la pared en pantalla (con cámara 0)
+PARED_X = 112           # borde derecho de la pared en pantalla (con cámara 0)
 DIGITOS = "3,141592"
 
 # Segmentos: (inicio, fin, n, título, subtítulo, modo)
@@ -273,14 +278,20 @@ def camaras(estados, escalas=None):
     return np.maximum(cam, 0.0)
 
 
-def dibujar_escena(im, xp, xg, cam, n, destello, fantasmas, esc=ESC):
+def dibujar_escena(im, xp, xg, cam, n, destello, fantasmas, esc=ESC,
+                   tipo="bloque", t_video=0.0):
     """Dibuja pared, pista y bloques enormes sobre la imagen.
 
     Parámetros: imagen, posiciones físicas (m), offset de cámara (m),
-    exponente de masa n, intensidad de destello 0…1 y posiciones fantasma
-    del bloque pequeño para el desenfoque de movimiento.
+    exponente de masa n, intensidad de perturbación 0…1 (decae tras cada
+    golpe), posiciones fantasma del bloque pequeño, escala px/m, tipo del
+    último golpe («pared» o «bloque») y tiempo de vídeo para el temblor.
+    La perturbación aplasta el bloque pequeño, sacude pared y bloque
+    grande y lanza onda y chispas desde el punto de contacto, para que
+    cada impacto se vea aunque los bloques apenas se desplacen.
     Devuelve la imagen modificada.
     """
+    temblor = destello * 5.0 * math.sin(t_video * 110.0)
     d = ImageDraw.Draw(im, "RGBA")
     # Pista y suelo.
     d.rectangle([0, SUELO_Y, W, SUELO_Y + 14], fill=DORADO + (255,))
@@ -289,10 +300,10 @@ def dibujar_escena(im, xp, xg, cam, n, destello, fantasmas, esc=ESC):
         d.line([(x, SUELO_Y + 90), (x + 44, SUELO_Y + 14)],
                fill=(255, 255, 255, 26), width=5)
     # Pared con franjas doradas (se mueve con la cámara).
-    pared_der = PARED_X - cam * esc
-    d.rectangle([pared_der - 80, 830, pared_der, SUELO_Y],
+    pared_der = PARED_X - cam * esc + (temblor if tipo == "pared" else 0.0)
+    d.rectangle([pared_der - 80, 1080, pared_der, SUELO_Y],
                 fill=(52, 48, 54, 255), outline=DORADO + (255,), width=3)
-    for y in range(850, SUELO_Y - 40, 92):
+    for y in range(1100, SUELO_Y - 40, 92):
         d.polygon([(pared_der - 76, y + 44), (pared_der - 4, y),
                    (pared_der - 4, y + 30), (pared_der - 76, y + 74)],
                   fill=DORADO + (150,))
@@ -307,7 +318,7 @@ def dibujar_escena(im, xp, xg, cam, n, destello, fantasmas, esc=ESC):
         d.rounded_rectangle([x0, SUELO_Y - lado_peq, x0 + lado_peq, SUELO_Y],
                             18, fill=DORADO + (78,))
     # Bloque grande vino con borde dorado y masa rotulada.
-    xg0 = a_px(xg)
+    xg0 = a_px(xg) + (temblor if tipo == "bloque" else 0.0)
     d.ellipse([xg0 + 14, SUELO_Y - 16, xg0 + lado_gra - 14, SUELO_Y + 22],
               fill=(0, 0, 0, 130))
     d.rounded_rectangle([xg0, SUELO_Y - lado_gra, xg0 + lado_gra, SUELO_Y],
@@ -335,24 +346,41 @@ def dibujar_escena(im, xp, xg, cam, n, destello, fantasmas, esc=ESC):
         d.text((x, y), base, font=f, fill=BLANCO)
         d.text((x + w_base, y - 6), sup, font=f_sup, fill=DORADO_CLARO)
         d.text((x + w_base + w_sup, y + 18), " kg", font=f_kg, fill=BLANCO)
-    # Bloque pequeño dorado.
-    xp0 = a_px(xp)
-    d.ellipse([xp0 + 8, SUELO_Y - 12, xp0 + lado_peq - 8, SUELO_Y + 18],
+    # Bloque pequeño dorado, aplastado un instante por cada golpe.
+    aplasta = 1.0 - 0.13 * destello
+    estira = 1.0 + 0.07 * destello
+    ancho_peq_px = lado_peq * aplasta
+    alto_peq_px = lado_peq * estira
+    xp0 = a_px(xp) + (lado_peq - ancho_peq_px) / 2
+    d.ellipse([xp0 + 8, SUELO_Y - 12, xp0 + ancho_peq_px - 8, SUELO_Y + 18],
               fill=(0, 0, 0, 130))
-    d.rounded_rectangle([xp0, SUELO_Y - lado_peq, xp0 + lado_peq, SUELO_Y],
+    d.rounded_rectangle([xp0, SUELO_Y - alto_peq_px,
+                         xp0 + ancho_peq_px, SUELO_Y],
                         18, fill=DORADO + (255,), outline=DORADO_CLARO + (255,),
                         width=5)
-    texto_centrado(d, xp0 + lado_peq / 2, SUELO_Y - lado_peq / 2 - 32,
+    texto_centrado(d, xp0 + ancho_peq_px / 2, SUELO_Y - alto_peq_px / 2 - 32,
                    "1 kg", fuente(48, "ExtraBold"), (60, 42, 8))
-    # Destello de impacto en el punto de contacto.
+    # Perturbación de impacto: onda expansiva y chispas en el contacto.
     if destello > 0.03:
-        cx = xp0 if xp < 0.05 else xp0 + lado_peq
-        cy = SUELO_Y - lado_peq / 2
-        r = 34 + 96 * destello
-        d.ellipse([cx - r, cy - r, cx + r, cy + r],
-                  outline=DORADO_CLARO + (int(220 * destello),), width=6)
-        d.ellipse([cx - 26, cy - 26, cx + 26, cy + 26],
-                  fill=(255, 244, 200, int(230 * destello)))
+        cy = SUELO_Y - alto_peq_px / 2
+        contactos = [xp0 if tipo == "pared" else xp0 + ancho_peq_px]
+        if destello > 0.85:  # ráfaga: golpea por los dos lados a la vez
+            contactos = [xp0, xp0 + ancho_peq_px]
+        for cx in contactos:
+            for anillo in range(3):
+                r = 26 + (1.0 - destello) * 150 + anillo * 34
+                alfa = int(210 * destello * (1.0 - anillo * 0.3))
+                d.ellipse([cx - r, cy - r, cx + r, cy + r],
+                          outline=DORADO_CLARO + (max(alfa, 0),), width=5)
+            for k in range(10):
+                ang = k * 2.39996 + t_video * 7.0  # ángulo áureo, sin patrón
+                largo = (36 + 70 * destello) * (0.6 + 0.4 * math.sin(k * 12.9))
+                d.line([(cx, cy),
+                        (cx + largo * math.cos(ang),
+                         cy + largo * math.sin(ang))],
+                       fill=(255, 240, 190, int(200 * destello)), width=4)
+            d.ellipse([cx - 24, cy - 24, cx + 24, cy + 24],
+                      fill=(255, 244, 200, int(230 * destello)))
     return im
 
 
@@ -397,6 +425,65 @@ def dibujar_cabecera_texto(im, seg, conteo, digitos_vivos, pulso, progreso=0.0):
     return im
 
 
+def dibujar_circulo_fase(im, datos, conteo, energia):
+    """Dibuja el círculo de fase donde cada golpe marca un punto.
+
+    Parámetros: imagen, datos del caso con eventos, choques ya ocurridos
+    y perturbación 0…1 para el halo del punto actual. El punto de fase
+    (v_peq/sqrt(masa_grande), v_grande) vive sobre el círculo unidad por
+    conservación de la energía: los golpes contra la pared caen en la
+    mitad derecha (dorado) y los de entre bloques en la izquierda (rosa),
+    llenando el círculo desde el fondo hasta la cima. Con miles de
+    choques se dibuja una muestra uniforme de puntos (el contador sigue
+    siendo el conteo exacto). Devuelve la imagen modificada.
+    """
+    cx, cy, r = W / 2, 988, 118
+    capa = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(capa)
+    # Disco translúcido y círculo unidad con ejes.
+    d.ellipse([cx - r - 26, cy - r - 26, cx + r + 26, cy + r + 26],
+              fill=(10, 10, 14, 205), outline=DORADO + (160,), width=2)
+    d.line([(cx - r, cy), (cx + r, cy)], fill=(255, 255, 255, 60), width=2)
+    d.line([(cx, cy - r), (cx, cy + r)], fill=(255, 255, 255, 60), width=2)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r],
+              outline=BLANCO + (190,), width=3)
+    texto = "cada golpe marca el círculo · dorado pared · rosa bloque"
+    f = ajustar_fuente(d, texto, 34, W - 120, peso="SemiBold")
+    texto_centrado(d, cx, 806, texto, f, DORADO_CLARO)
+    ev = datos["eventos"]
+    if conteo > 0:
+        paso = max(1, conteo // 720)
+        idx = np.arange(0, conteo, paso)
+        if idx[-1] != conteo - 1:
+            idx = np.append(idx, conteo - 1)
+        xs, ys = modelo.punto_fase(ev["v_peq"][idx], ev["v_gra"][idx],
+                                   datos["masa_grande_kg"])
+        puntos = [(cx + float(x) * r, cy - float(y) * r)
+                  for x, y in zip(xs, ys)]
+        if 1 < conteo <= 400:  # cuerdas entre golpes consecutivos
+            d.line(puntos, fill=(255, 255, 255, 70), width=2)
+        radio = 7 if conteo <= 40 else (5 if conteo <= 400 else 4)
+        for (px, py), i in zip(puntos, idx):
+            color = DORADO_CLARO if ev["x_peq"][i] == 0.0 else ROSA
+            d.ellipse([px - radio, py - radio, px + radio, py + radio],
+                      fill=color + (235,))
+        x_act, y_act = modelo.punto_fase(
+            float(ev["v_peq"][conteo - 1]), float(ev["v_gra"][conteo - 1]),
+            datos["masa_grande_kg"])
+    else:
+        x_act, y_act = 0.0, -1.0  # arranque: fondo del círculo
+    px, py = cx + x_act * r, cy - y_act * r
+    if energia > 0.03:  # halo que late con cada golpe
+        halo = 16 + 30 * energia
+        d.ellipse([px - halo, py - halo, px + halo, py + halo],
+                  outline=(255, 244, 200, int(220 * energia)), width=4)
+    d.ellipse([px - 11, py - 11, px + 11, py + 11],
+              fill=(255, 255, 255, 255), outline=DORADO + (255,), width=3)
+    im.paste(Image.alpha_composite(im.convert("RGBA"), capa).convert("RGB"),
+             (0, 0))
+    return im
+
+
 def dibujar_codigo(im):
     """Dibuja el fragmento de código fijo sobre la escena (20–24 s).
 
@@ -404,14 +491,14 @@ def dibujar_codigo(im):
     """
     panel = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(panel)
-    d.rounded_rectangle([120, 806, W - 40, 1086], 28,
+    d.rounded_rectangle([90, 1140, W - 40, 1420], 28,
                         fill=(10, 10, 14, 228), outline=DORADO + (255,),
                         width=3)
-    d.text((156, 832), "modelo.py · siguiente choque",
+    d.text((126, 1166), "modelo.py · siguiente choque",
            font=fuente(34, "SemiBold"), fill=DORADO_CLARO)
     f = fuente_mono(38)
     for i, linea in enumerate(CODIGO):
-        d.text((156, 892 + i * 46), linea, font=f, fill=BLANCO)
+        d.text((126, 1226 + i * 46), linea, font=f, fill=BLANCO)
     im.paste(Image.alpha_composite(im.convert("RGBA"), panel).convert("RGB"),
              (0, 0))
     return im
@@ -452,10 +539,13 @@ def tarjeta_final(base):
 
 
 def generar_fotogramas():
-    """Genera los 1350 fotogramas y la lista de clics de los casos lentos.
+    """Genera los 1350 fotogramas y la lista de clics de golpe.
 
-    Sin parámetros. Devuelve (lista de imágenes PIL, lista de tiempos de
-    clic en segundos de vídeo para n=0 y n=1).
+    Sin parámetros. Devuelve (lista de imágenes PIL, lista de clics como
+    tuplas (tiempo_s, amplitud, frecuencia_hz, duración_s)): un clic por
+    golpe exacto en los casos lentos y un tren de clics por fotograma con
+    choques nuevos en las ráfagas, sincronizado con la perturbación
+    visual y con el punto que salta en el círculo de fase.
     """
     base = fondo_base()
     tarjeta = tarjeta_final(base)
@@ -480,19 +570,34 @@ def generar_fotogramas():
                 escalas.append(ESC)
         cams = camaras(estados, escalas)
         if modo == "lineal":
-            for t_ev in datos["eventos"]["t"]:
-                clics.append(inicio + (t_ev / datos["tiempo_fisico_s"])
-                             * 0.88 * (fin - inicio))
+            for t_ev, x_ev in zip(datos["eventos"]["t"],
+                                  datos["eventos"]["x_peq"]):
+                t_clic = (inicio + (t_ev / datos["tiempo_fisico_s"])
+                          * 0.88 * (fin - inicio))
+                # Pared suena más grave que el golpe entre bloques.
+                frec = 1450.0 if x_ev == 0.0 else 2150.0
+                clics.append((t_clic, 0.55, frec, 0.055))
         conteo_prev = None
+        energia = 0.0
         for k, (t, xp, xg, conteo, progreso) in enumerate(estados):
             im = base.copy()
-            # Destello según choques nuevos en este fotograma.
-            if conteo_prev is None:
-                destello = 0.0
+            # Perturbación: salta con cada golpe y decae en ~5 fotogramas.
+            nuevos = 0 if conteo_prev is None else conteo - conteo_prev
+            if nuevos > 0:
+                energia = min(1.0, 0.62 + math.log10(nuevos + 1) / 4.0)
+                if modo in ("eventos", "gancho"):
+                    # Tren de clics de la ráfaga: uno por fotograma con
+                    # choques, más agudo según crece el caso.
+                    amp = min(0.34, 0.17 + 0.05 * math.log10(nuevos + 1))
+                    clics.append((t, amp, 1650.0 + 170.0 * n
+                                  + 450.0 * progreso, 0.022))
             else:
-                nuevos = conteo - conteo_prev
-                destello = min(1.0, math.log10(nuevos + 1) / 2.2) if nuevos else 0.0
+                energia *= 0.78
             conteo_prev = conteo
+            destello = energia
+            tipo = "bloque"
+            if conteo > 0 and datos["eventos"]["x_peq"][conteo - 1] == 0.0:
+                tipo = "pared"
             # Fantasmas: submuestreo del bloque pequeño dentro del fotograma.
             fantasmas = []
             if modo in ("eventos", "gancho") and 0.02 < progreso < 0.99:
@@ -501,7 +606,8 @@ def generar_fotogramas():
                     gx, _gg, _gc = estado_eventos(
                         datos, min(1.0, s_sub) * datos["conteo"])
                     fantasmas.append(gx)
-            dibujar_escena(im, xp, xg, float(cams[k]), n, destello, fantasmas, escalas[k])
+            dibujar_escena(im, xp, xg, float(cams[k]), n, destello, fantasmas,
+                           escalas[k], tipo=tipo, t_video=t)
             if modo == "gancho":
                 digitos_vivos, pulso = 0, 0.0
             elif modo == "veredicto":
@@ -515,6 +621,7 @@ def generar_fotogramas():
                 else:
                     digitos_vivos, pulso = antes, 0.0
             dibujar_cabecera_texto(im, seg, conteo, digitos_vivos, pulso, progreso)
+            im = dibujar_circulo_fase(im, datos, conteo, energia)
             if 20.0 <= t < 24.0:
                 im = dibujar_codigo(im)
             # Destello dorado breve al entrar cada caso.
@@ -529,23 +636,32 @@ def generar_fotogramas():
 
 
 def escribir_clics(clics, ruta="clics.wav"):
-    """Sintetiza los clics de choque de los casos lentos en un WAV estéreo.
+    """Sintetiza los clics de golpe en un WAV estéreo de 45 s.
 
-    Parámetros: tiempos de clic (s de vídeo) y ruta de salida.
-    Devuelve la ruta escrita (48 kHz, 45 s, pulso corto filtrado).
+    Parámetros: lista de tuplas (tiempo_s, amplitud, frecuencia_hz,
+    duración_s) y ruta de salida. Devuelve la ruta escrita (48 kHz).
+    Cada clic es un pulso senoidal con un poco de ruido y caída rápida:
+    en los casos lentos suena cada golpe real; en las ráfagas, un tren
+    de clics cortos sigue el ritmo de choques sin saturar.
     """
     sr = 48000
     audio = np.zeros(int(DUR * sr), dtype=np.float64)
     rng = np.random.default_rng(3141592)
-    dur_clic = int(0.045 * sr)
-    tt = np.arange(dur_clic) / sr
-    envolvente = np.exp(-tt * 160)
-    clic = (np.sin(2 * np.pi * 1900 * tt) * 0.7
-            + rng.standard_normal(dur_clic) * 0.35) * envolvente
-    for t in clics:
+    cache = {}
+    for t, amp, frec, dur in clics:
+        clave = (round(frec), dur)
+        if clave not in cache:
+            n_muestras = int(dur * sr)
+            tt = np.arange(n_muestras) / sr
+            envolvente = np.exp(-tt * (160 if dur > 0.03 else 260))
+            cache[clave] = (np.sin(2 * np.pi * frec * tt) * 0.75
+                            + rng.standard_normal(n_muestras) * 0.30) \
+                * envolvente
+        clic = cache[clave]
         i0 = int(t * sr)
-        fin = min(len(audio), i0 + dur_clic)
-        audio[i0:fin] += clic[:fin - i0] * 0.5
+        fin = min(len(audio), i0 + len(clic))
+        if 0 <= i0 < len(audio):
+            audio[i0:fin] += clic[:fin - i0] * amp
     estereo = np.stack([audio, audio], axis=1)
     pcm = np.clip(estereo * 32767, -32768, 32767).astype(np.int16)
     import wave
@@ -592,7 +708,7 @@ def medir_lufs(ruta):
     return json.loads(salida[inicio:salida.rfind("}") + 1])
 
 
-def mezclar(ruta_video, ruta_clics, ruta_final="pi-bloques-9x16-v100.mp4"):
+def mezclar(ruta_video, ruta_clics, ruta_final="pi-bloques-9x16-v110.mp4"):
     """Mezcla banda ACE-Step (−14 LUFS) y clics con el vídeo.
 
     Parámetros: vídeo mudo, WAV de clics y ruta final. Devuelve la ruta
@@ -607,7 +723,7 @@ def mezclar(ruta_video, ruta_clics, ruta_final="pi-bloques-9x16-v100.mp4"):
     subprocess.run(
         ["ffmpeg", "-y", "-i", str(banda), "-i", ruta_clics,
          "-filter_complex",
-         "[1:a]volume=0.55[clics];[0:a][clics]amix=inputs=2:"
+         "[1:a]volume=0.70[clics];[0:a][clics]amix=inputs=2:"
          "duration=first:normalize=0,atrim=0:45,asetpts=N/SR/TB[audio]",
          "-map", "[audio]", "-c:a", "pcm_f32le", "mezcla.wav"],
         check=True, capture_output=True)
@@ -616,9 +732,9 @@ def mezclar(ruta_video, ruta_clics, ruta_final="pi-bloques-9x16-v100.mp4"):
           f"pico {medida['input_tp']} dBTP")
     # Ganancia hasta −14 LUFS con limitador a 192 kHz (true-peak): el
     # loudnorm lineal dejaba el pico por encima de 0 dBTP al codificar AAC.
-    ganancia = -14.0 - float(medida["input_i"]) + 0.1
+    ganancia = -14.0 - float(medida["input_i"]) + 0.45
     filtro = (f"volume={ganancia:.2f}dB,aresample=192000,"
-              "alimiter=limit=0.78:attack=2:release=40:level=false,"
+              "alimiter=limit=0.68:attack=1:release=30:level=false,"
               "aresample=48000,atrim=0:45,asetpts=N/SR/TB")
     cmd = ["ffmpeg", "-y", "-i", ruta_video, "-i", "mezcla.wav",
            "-map", "0:v", "-map", "1:a", "-af", filtro,

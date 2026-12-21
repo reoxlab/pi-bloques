@@ -1,4 +1,4 @@
-# SPEC — pi-bloques v1.0.0
+# SPEC — pi-bloques v1.1.0
 
 - 1080×1920, 30 fps, 45,0 s exactos. Español, SI, coma decimal, miles con punto.
 - Marca Reox Lab: carbón #131315, vino #80001E, dorado #CCA757, Montserrat,

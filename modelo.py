@@ -147,6 +147,19 @@ def energia_cinetica(masa_peq, v_peq, masa_gra, v_gra):
     return 0.5 * masa_peq * v_peq ** 2 + 0.5 * masa_gra * v_gra ** 2
 
 
+def punto_fase(v_peq, v_gra, masa_gra):
+    """Punto de fase de velocidades normalizado, sobre el círculo unidad.
+
+    Parámetros: velocidades del bloque pequeño y del grande (m/s) y masa
+    del grande (kg; el pequeño es 1 kg). Devuelve (x, y) con
+    x = v_peq/sqrt(masa_gra) e y = v_gra: por conservación de la energía
+    x² + y² = 1, así que cada choque marca un punto sobre el círculo y
+    los impactos contra la pared caen en la mitad derecha y los de entre
+    bloques en la izquierda, llenando el círculo del fondo a la cima.
+    """
+    return v_peq / math.sqrt(masa_gra), v_gra
+
+
 def main():
     """Corre los 7 casos, mide tiempos y escribe resultados.json.
 

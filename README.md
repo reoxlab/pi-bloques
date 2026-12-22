@@ -50,5 +50,5 @@ python3 render.py            # vídeo, portada y mosaico (requiere assets/banda.
 ## Créditos
 
 - Simulado con Python/Numba.
-- Música generada con ACE-Step 1.5 (licencia MIT), instrumental, en local.
+- Música instrumental generada localmente (licencia MIT), instrumental, en local.
 - Ciencia y tecnología sin humo — @reoxlab.
